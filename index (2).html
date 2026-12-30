@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>マイ複窓マルチビューワー</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #13151a;
+      color: #efeff1;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ブラウザ風タブバー（一番上） */
+    #browser-tabs-bar {
+      background-color: #0b0c0f;
+      padding: 6px 10px 0 10px;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      overflow-x: auto;
+      border-bottom: 1px solid #2b2f3a;
+      scrollbar-width: thin;
+      flex-shrink: 0;
+    }
+    #browser-tabs-bar::-webkit-scrollbar {
+      height: 4px;
+    }
+    #browser-tabs-bar::-webkit-scrollbar-thumb {
+      background: #2f3441;
+      border-radius: 2px;
+    }
+    .browser-tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      background-color: #161820;
+      color: #94a3b8;
+      border: 1px solid #222631;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+      transition: background-color 0.15s, color 0.15s;
+      max-width: 200px;
+    }
+    .browser-tab:hover {
+      background-color: #1e222d;
+      color: #e2e8f0;
+    }
+    .browser-tab.active {
+      background-color: #1b1e26;
+      color: #ffffff;
+      border-color: #363b49;
+      border-top: 2px solid #9146ff;
+      position: relative;
+    }
+    .browser-tab-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tab-close-btn {
+      background: transparent;
+      color: #64748b;
+      border: none;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 11px;
+      line-height: 1;
+      margin-left: 2px;
+    }
+    .tab-close-btn:hover {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    /* コントロールバー（タブのすぐ下） */
+    header {
+      background-color: #1b1e26;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      border-bottom: 1px solid #2b2f3a;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+    .app-title {
+      font-weight: bold;
+      font-size: 15px;
+      color: #a855f7;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+    .input-group {
+      display: flex;
+      flex: 1;
+      min-width: 260px;
+      max-width: 650px;
+      gap: 6px;
+    }
+    input[type="text"] {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #373c4a;
+      background-color: #252934;
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: #9146ff;
+    }
+    #url-input { flex: 2; min-width: 120px; }
+    #label-input { flex: 1; max-width: 120px; min-width: 75px; }
+
+    button {
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: none;
+      background-color: #9146ff;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s;
+    }
+    button:hover { background-color: #772ce8; }
+    button.secondary { background-color: #2c313d; color: #e2e8f0; }
+    button.secondary:hover { background-color: #3b4252; }
+    button.paste-btn { background-color: #2563eb; }
+    button.paste-btn:hover { background-color: #1d4ed8; }
+    button.fav-save-btn { background-color: #059669; }
+    button.fav-save-btn:hover { background-color: #047857; }
+    button.danger { background-color: #dc2626; }
+    button.danger:hover { background-color: #b91c1c; }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .col-selector {
+      display: flex;
+      background: #13151a;
+      padding: 2px;
+      border-radius: 6px;
+      border: 1px solid #2b2f3a;
+    }
+    .col-btn {
+      background: transparent;
+      color: #94a3b8;
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 4px;
+    }
+    .col-btn.active {
+      background: #9146ff;
+      color: #ffffff;
+    }
+
+    /* お気に入りバー */
+    #favorites-bar {
+      background-color: #171920;
+      padding: 5px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      border-bottom: 1px solid #262a34;
+      min-height: 32px;
+      flex-shrink: 0;
+    }
+    .fav-label {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .fav-chip {
+      display: inline-flex;
+      align-items: center;
+      background: #232732;
+      border: 1px solid #353b4b;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .fav-chip-btn {
+      background: transparent;
+      color: #efeff1;
+      padding: 3px 9px;
+      border-radius: 0;
+      font-size: 11px;
+      font-weight: normal;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .fav-chip-btn:hover { background: #313646; }
+    .fav-del-btn {
+      background: transparent;
+      color: #94a3b8;
+      padding: 3px 6px;
+      border-radius: 0;
+      font-size: 10px;
+      border-left: 1px solid #353b4b;
+    }
+    .fav-del-btn:hover { background: #dc2626; color: #fff; }
+
+    /* メインレイアウト */
+    main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      background-color: #13151a;
+    }
+
+    /* 動画グリッド */
+    #video-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-content: start;
+      gap: 8px;
+      padding: 8px;
+      overflow-y: auto;
+    }
+    #video-grid.cols-1 { grid-template-columns: 1fr; }
+    #video-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #video-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #video-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    /* 個別タブ選択時（その人専用フル表示モード） */
+    #video-grid.single-view-mode {
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      gap: 0;
+      overflow: hidden;
+    }
+    #video-grid.single-view-mode .stream-card {
+      flex: 1;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+      height: 100%;
+    }
+    #video-grid.single-view-mode .stream-card.hidden-by-tab {
+      display: none;
+    }
+    #video-grid.single-view-mode .video-wrapper {
+      aspect-ratio: auto;
+      flex: 1;
+      height: calc(100% - 32px);
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      text-align: center;
+      padding: 50px 16px;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    /* 各配信カード */
+    .stream-card {
+      background-color: #1e212b;
+      border: 1px solid #2c313f;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .stream-card.focused-card {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      border-radius: 0;
+      border: none;
+    }
+
+    .card-header {
+      background-color: #20232d;
+      height: 32px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border-bottom: 1px solid #2b2f3c;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .card-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #ef4444;
+      flex-shrink: 0;
+      box-shadow: 0 0 6px #ef4444;
+    }
+    .platform-tag {
+      font-size: 9px;
+      font-weight: bold;
+      padding: 1px 4px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .tag-yt { background: #dc2626; color: #fff; }
+    .tag-tw { background: #9146ff; color: #fff; }
+
+    .streamer-name {
+      font-size: 12px;
+      font-weight: bold;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .streamer-name:hover {
+      text-decoration: underline;
+      color: #c084fc;
+    }
+
+    /* 音量バー＆コントロール */
+    .card-audio {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      background: transparent;
+      color: #cbd5e1;
+      padding: 3px 5px;
+      border-radius: 4px;
+      font-size: 13px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn:hover {
+      background: #333948;
+      color: #ffffff;
+    }
+    .icon-btn.muted {
+      color: #ef4444;
+    }
+    .icon-btn.close-card:hover {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    input[type="range"].vol-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 68px;
+      height: 4px;
+      background: #3f4556;
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #9146ff;
+      cursor: pointer;
+      border: 1px solid #ffffff;
+    }
+    input[type="range"].vol-slider::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #9146ff;
+      cursor: pointer;
+      border: 1px solid #ffffff;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: #000000;
+    }
+    .stream-card.focused-card .video-wrapper {
+      aspect-ratio: auto;
+      flex: 1;
+      height: calc(100vh - 32px);
+    }
+    .video-wrapper iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    /* 右側：チャットサイドバー */
+    #chat-sidebar {
+      width: 340px;
+      min-width: 280px;
+      background-color: #181a20;
+      border-left: 1px solid #2b2f3a;
+      display: flex;
+      flex-direction: column;
+      transition: width 0.2s;
+    }
+    #chat-sidebar.hidden { display: none; }
+    #chat-sidebar.multi-wide { width: 600px; }
+
+    .chat-toolbar {
+      padding: 8px 10px;
+      background-color: #1e212b;
+      border-bottom: 1px solid #2b2f3a;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mode-tabs {
+      display: flex;
+      gap: 4px;
+      background: #13151a;
+      padding: 3px;
+      border-radius: 6px;
+    }
+    .mode-tab {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 11px;
+      background: transparent;
+      color: #94a3b8;
+      border-radius: 4px;
+    }
+    .mode-tab.active {
+      background: #9146ff;
+      color: #ffffff;
+    }
+    select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background-color: #252934;
+      color: #ffffff;
+      border: 1px solid #373c4a;
+      font-size: 12px;
+      outline: none;
+    }
+
+    #single-chat-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    #single-chat-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+    }
+
+    #multi-chat-container {
+      flex: 1;
+      display: none;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-auto-rows: minmax(200px, 1fr);
+      gap: 4px;
+      padding: 4px;
+      overflow-y: auto;
+      background: #13151a;
+    }
+    .multi-chat-box {
+      display: flex;
+      flex-direction: column;
+      background: #1e212b;
+      border: 1px solid #2b2f3a;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .multi-chat-header {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: bold;
+      background: #232732;
+      border-bottom: 1px solid #2b2f3a;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .multi-chat-box iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+    }
+
+    .domain-warning {
+      background: #7f1d1d;
+      color: #fecaca;
+      font-size: 12px;
+      padding: 6px 12px;
+      text-align: center;
+      border-bottom: 1px solid #991b1b;
+      display: none;
+    }
+
+    @media (max-width: 1100px) {
+      #video-grid:not(.single-view-mode) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 768px) {
+      header { padding: 8px; gap: 6px; }
+      .input-group { min-width: 100%; }
+      #video-grid:not(.single-view-mode), #video-grid.cols-2, #video-grid.cols-3, #video-grid.cols-4 {
+        grid-template-columns: 1fr;
+      }
+      main { flex-direction: column; }
+      #chat-sidebar, #chat-sidebar.multi-wide {
+        width: 100%;
+        height: 45vh;
+        border-left: none;
+        border-top: 1px solid #2b2f3a;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="local-file-warning" class="domain-warning">
+    ⚠️ <strong>PCのファイル（file://）として直接開かれています。</strong>GitHub Pages等にアップロードして <code>https://〜</code> から開くと正常に動作します。
+  </div>
+
+  <!-- 一番上のブラウザ風タブバー（一番左が「全員」、追加するごとに各配信者タブが増える） -->
+  <nav id="browser-tabs-bar"></nav>
+
+  <header>
+    <span class="app-title">📺 マイ複窓</span>
+    <div class="input-group">
+      <input type="text" id="url-input" placeholder="YouTube / Twitch のURL..." onkeydown="if(event.key==='Enter') addStream()">
+      <input type="text" id="label-input" placeholder="配信者名 (任意)" onkeydown="if(event.key==='Enter') addStream()">
+      <button onclick="addStream()">追加</button>
+      <button class="paste-btn" onclick="pasteAndAdd()" title="コピーしたURLを貼り付けて即追加">📋 貼付追加</button>
+      <button class="fav-save-btn" onclick="saveAsFavorite()" title="お気に入り登録">★登録</button>
+    </div>
+
+    <div class="header-actions">
+      <div class="col-selector" id="col-selector-wrap" title="全員タブ表示時の列数を切り替え">
+        <button class="col-btn" id="col-btn-1" onclick="setColumns(1)">1列</button>
+        <button class="col-btn" id="col-btn-2" onclick="setColumns(2)">2列</button>
+        <button class="col-btn active" id="col-btn-3" onclick="setColumns(3)">3列</button>
+        <button class="col-btn" id="col-btn-4" onclick="setColumns(4)">4列</button>
+      </div>
+      <button class="secondary" onclick="muteAllStreams()">全ミュート</button>
+      <button class="secondary" onclick="toggleChatSidebar()">チャット開閉</button>
+      <button class="danger" onclick="clearAllStreams()">全削除</button>
+    </div>
+  </header>
+
+  <div id="favorites-bar">
+    <span class="fav-label">★ お気に入り:</span>
+    <div id="favorites-list" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
+  </div>
+
+  <main>
+    <div id="video-grid" class="cols-3"></div>
+
+    <aside id="chat-sidebar">
+      <div class="chat-toolbar">
+        <div class="mode-tabs">
+          <button id="tab-single" class="mode-tab active" onclick="setChatMode('single')">1つずつ切り替え</button>
+          <button id="tab-multi" class="mode-tab" onclick="setChatMode('multi')">全員分を同時表示</button>
+        </div>
+        <div id="single-selector-wrap">
+          <select id="chat-selector" onchange="renderSingleChat()">
+            <option value="">-- チャットを表示する配信を選択 --</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="single-chat-container">
+        <iframe id="single-chat-frame" src="about:blank" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+
+      <div id="multi-chat-container"></div>
+    </aside>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'my_multiview_streams_v4';
+    const FAV_KEY = 'my_multiview_favorites_v1';
+    const MODE_KEY = 'my_multiview_chat_mode_v1';
+    const COL_KEY = 'my_multiview_cols_v1';
+    const ACTIVE_TAB_KEY = 'my_multiview_active_tab_v1';
+    const currentDomain = window.location.hostname || 'localhost';
+
+    let streams = [];
+    let favorites = [];
+    let chatMode = 'single';
+    let gridCols = 3;
+    let activeTab = 'all'; // 'all' または stream.uid
+    let focusedUid = null;
+
+    if (window.location.protocol === 'file:') {
+      document.getElementById('local-file-warning').style.display = 'block';
+    }
+
+    function init() {
+      try {
+        const savedStreams = localStorage.getItem(STORAGE_KEY);
+        if (savedStreams) streams = JSON.parse(savedStreams);
+
+        const savedFavs = localStorage.getItem(FAV_KEY);
+        if (savedFavs) favorites = JSON.parse(savedFavs);
+
+        const savedMode = localStorage.getItem(MODE_KEY);
+        if (savedMode === 'single' || savedMode === 'multi') chatMode = savedMode;
+
+        const savedCols = parseInt(localStorage.getItem(COL_KEY), 10);
+        if ([1, 2, 3, 4].includes(savedCols)) gridCols = savedCols;
+
+        const savedTab = localStorage.getItem(ACTIVE_TAB_KEY);
+        if (savedTab && (savedTab === 'all' || streams.some(s => s.uid === savedTab))) {
+          activeTab = savedTab;
+        }
+      } catch (e) {}
+
+      renderFavorites();
+      renderAll();
+      applyChatModeUI();
+      applyTabViewState();
+    }
+
+    function saveStreams() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(streams)); } catch (e) {}
+    }
+
+    function saveFavoritesToStorage() {
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); } catch (e) {}
+    }
+
+    function saveActiveTab() {
+      try { localStorage.setItem(ACTIVE_TAB_KEY, activeTab); } catch (e) {}
+    }
+
+    function parseStreamUrl(url) {
+      const ytRegex = /(?:youtube\.com\/(?:watch\?v=|live\/|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+      const ytMatch = url.match(ytRegex);
+      if (ytMatch) {
+        return { platform: 'youtube', type: 'video', id: ytMatch[1], defaultName: `YouTube (${ytMatch[1]})` };
+      }
+
+      const ytChannelRegex = /youtube\.com\/channel\/(UC[a-zA-Z0-9_-]{22})/;
+      const ytChannelMatch = url.match(ytChannelRegex);
+      if (ytChannelMatch) {
+        return { platform: 'youtube', type: 'channel', id: ytChannelMatch[1], defaultName: `YTチャンネル` };
+      }
+
+      const twRegex = /(?:www\.)?twitch\.tv\/([a-zA-Z0-9_]{2,25})(?:\/|$|\?)/;
+      const twMatch = url.match(twRegex);
+      if (twMatch && !['directory', 'videos', 'settings', 'subscriptions'].includes(twMatch[1].toLowerCase())) {
+        return { platform: 'twitch', type: 'channel', id: twMatch[1].toLowerCase(), defaultName: twMatch[1] };
+      }
+
+      return null;
+    }
+
+    function getVideoEmbedUrl(stream) {
+      const originParam = window.location.origin && window.location.origin !== 'null' ? `&origin=${encodeURIComponent(window.location.origin)}` : '';
+      if (stream.platform === 'youtube') {
+        if (stream.type === 'channel') {
+          return `https://www.youtube.com/embed/live_stream?channel=${stream.id}&autoplay=1&mute=1&enablejsapi=1${originParam}`;
+        }
+        return `https://www.youtube.com/embed/${stream.id}?autoplay=1&mute=1&enablejsapi=1${originParam}`;
+      } else if (stream.platform === 'twitch') {
+        return `https://player.twitch.tv/?channel=${stream.id}&parent=${currentDomain}&autoplay=true&muted=true`;
+      }
+      return 'about:blank';
+    }
+
+    function getChatEmbedUrl(stream) {
+      if (stream.platform === 'youtube') {
+        if (stream.type === 'channel') return 'about:blank';
+        return `https://www.youtube.com/live_chat?v=${stream.id}&embed_domain=${currentDomain}&dark_theme=1`;
+      } else if (stream.platform === 'twitch') {
+        return `https://www.twitch.tv/embed/${stream.id}/chat?parent=${currentDomain}&darkpopout`;
+      }
+      return 'about:blank';
+    }
+
+    function addStreamFromData(parsed, customLabel = '') {
+      const newStream = {
+        uid: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+        platform: parsed.platform,
+        type: parsed.type || 'video',
+        id: parsed.id,
+        name: customLabel || parsed.defaultName,
+        muted: true,
+        volume: 50
+      };
+
+      streams.push(newStream);
+      saveStreams();
+      renderAll(newStream.uid);
+    }
+
+    function addStream() {
+      const urlInput = document.getElementById('url-input');
+      const labelInput = document.getElementById('label-input');
+      const rawUrl = urlInput.value.trim();
+      const customLabel = labelInput.value.trim();
+      if (!rawUrl) return;
+
+      const parsed = parseStreamUrl(rawUrl);
+      if (!parsed) {
+        alert('有効なYouTubeまたはTwitchのURLを入力してください。');
+        return;
+      }
+
+      addStreamFromData(parsed, customLabel);
+      urlInput.value = '';
+      labelInput.value = '';
+    }
+
+    async function pasteAndAdd() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text) {
+          alert('クリップボードが空です。先にYouTubeやTwitchのURLをコピーしてください。');
+          return;
+        }
+        const parsed = parseStreamUrl(text.trim());
+        if (!parsed) {
+          document.getElementById('url-input').value = text.trim();
+          alert('コピーされた内容から配信URLを認識できませんでした。');
+          return;
+        }
+        const customLabel = document.getElementById('label-input').value.trim();
+        addStreamFromData(parsed, customLabel);
+        document.getElementById('label-input').value = '';
+      } catch (err) {
+        alert('クリップボードの読み取りが許可されませんでした。入力欄に貼り付けて「追加」を押してください。');
+      }
+    }
+
+    function saveAsFavorite() {
+      const urlInput = document.getElementById('url-input');
+      const labelInput = document.getElementById('label-input');
+      const rawUrl = urlInput.value.trim();
+      const customLabel = labelInput.value.trim();
+
+      if (!rawUrl) {
+        alert('お気に入り登録したい配信のURLを上の入力欄に入れてから「★登録」を押してください。');
+        return;
+      }
+      const parsed = parseStreamUrl(rawUrl);
+      if (!parsed) {
+        alert('有効なYouTubeまたはTwitchのURLを入力してください。');
+        return;
+      }
+
+      const name = customLabel || prompt('ボタンに表示する配信者名を入力してください:', parsed.defaultName);
+      if (!name) return;
+
+      favorites.push({
+        favId: Date.now().toString(),
+        platform: parsed.platform,
+        type: parsed.type || 'video',
+        id: parsed.id,
+        name: name.trim()
+      });
+
+      saveFavoritesToStorage();
+      renderFavorites();
+      urlInput.value = '';
+      labelInput.value = '';
+    }
+
+    function addFavoriteToGrid(favId) {
+      const fav = favorites.find(f => f.favId === favId);
+      if (!fav) return;
+      addStreamFromData({ platform: fav.platform, type: fav.type, id: fav.id, defaultName: fav.name }, fav.name);
+    }
+
+    function removeFavorite(favId) {
+      favorites = favorites.filter(f => f.favId !== favId);
+      saveFavoritesToStorage();
+      renderFavorites();
+    }
+
+    function renderFavorites() {
+      const list = document.getElementById('favorites-list');
+      list.innerHTML = '';
+      if (favorites.length === 0) {
+        list.innerHTML = '<span style="font-size:11px; color:#64748b;">（URLと配信者名を入れて「★登録」を押すと、ワンタップ追加ボタンを作れます）</span>';
+        return;
+      }
+      favorites.forEach(fav => {
+        const chip = document.createElement('div');
+        chip.className = 'fav-chip';
+        const tagClass = fav.platform === 'youtube' ? 'tag-yt' : 'tag-tw';
+        const tagText = fav.platform === 'youtube' ? 'YT' : 'TW';
+        chip.innerHTML = `
+          <button class="fav-chip-btn" onclick="addFavoriteToGrid('${fav.favId}')">
+            <span class="platform-tag ${tagClass}">${tagText}</span>
+            <span>${escapeHtml(fav.name)}</span>
+          </button>
+          <button class="fav-del-btn" onclick="removeFavorite('${fav.favId}')" title="削除">×</button>
+        `;
+        list.appendChild(chip);
+      });
+    }
+
+    /* タブ切り替え処理（iframeを再読み込みせず表示/非表示を切り替えるため配信が途切れない） */
+    function switchBrowserTab(tabId) {
+      activeTab = tabId;
+      saveActiveTab();
+      renderBrowserTabs();
+      applyTabViewState();
+
+      // 個別タブを選んだときは、チャット欄も自動的にその人のチャットに切り替える
+      if (tabId !== 'all') {
+        const selector = document.getElementById('chat-selector');
+        if (selector && streams.some(s => s.uid === tabId)) {
+          selector.value = tabId;
+          renderSingleChat();
+        }
+      }
+    }
+
+    function applyTabViewState() {
+      const grid = document.getElementById('video-grid');
+      const colWrap = document.getElementById('col-selector-wrap');
+      const cards = document.querySelectorAll('.stream-card');
+
+      if (activeTab === 'all') {
+        grid.className = `cols-${gridCols}`;
+        if (colWrap) colWrap.style.display = 'flex';
+        cards.forEach(card => card.classList.remove('hidden-by-tab'));
+      } else {
+        grid.className = 'single-view-mode';
+        if (colWrap) colWrap.style.display = 'none';
+        cards.forEach(card => {
+          if (card.id === `card-${activeTab}`) {
+            card.classList.remove('hidden-by-tab');
+          } else {
+            card.classList.add('hidden-by-tab');
+          }
+        });
+      }
+      applyColumnsUI();
+    }
+
+    function renderBrowserTabs() {
+      const bar = document.getElementById('browser-tabs-bar');
+      bar.innerHTML = '';
+
+      // 一番左の固定タブ「全員」
+      const allTab = document.createElement('div');
+      allTab.className = 'browser-tab' + (activeTab === 'all' ? ' active' : '');
+      allTab.onclick = () => switchBrowserTab('all');
+      allTab.innerHTML = `
+        <span>👥</span>
+        <span class="browser-tab-title">全員 (${streams.length})</span>
+      `;
+      bar.appendChild(allTab);
+
+      // 追加された配信者ごとの個別タブ
+      streams.forEach(stream => {
+        const tab = document.createElement('div');
+        tab.className = 'browser-tab' + (activeTab === stream.uid ? ' active' : '');
+        tab.onclick = () => switchBrowserTab(stream.uid);
+
+        const tagClass = stream.platform === 'youtube' ? 'tag-yt' : 'tag-tw';
+        const tagText = stream.platform === 'youtube' ? 'YT' : 'TW';
+
+        tab.innerHTML = `
+          <span class="platform-tag ${tagClass}">${tagText}</span>
+          <span class="browser-tab-title">${escapeHtml(stream.name)}</span>
+          <button class="tab-close-btn" onclick="event.stopPropagation(); removeStream('${stream.uid}')" title="このタブを閉じる">✕</button>
+        `;
+        bar.appendChild(tab);
+      });
+    }
+
+    function removeStream(uid) {
+      if (focusedUid === uid) focusedUid = null;
+      streams = streams.filter(s => s.uid !== uid);
+      if (activeTab === uid) {
+        activeTab = 'all';
+        saveActiveTab();
+      }
+      saveStreams();
+      renderAll();
+    }
+
+    function clearAllStreams() {
+      if (streams.length === 0) return;
+      if (confirm('すべてのタブと配信を閉じますか？')) {
+        streams = [];
+        focusedUid = null;
+        activeTab = 'all';
+        saveActiveTab();
+        saveStreams();
+        renderAll();
+      }
+    }
+
+    function renameStream(uid) {
+      const s = streams.find(x => x.uid === uid);
+      if (!s) return;
+      const newName = prompt('新しい表示名を入力してください:', s.name);
+      if (newName && newName.trim()) {
+        s.name = newName.trim();
+        saveStreams();
+        renderAll();
+      }
+    }
+
+    function sendYtCommand(uid, func, args = []) {
+      const iframe = document.getElementById(`iframe-${uid}`);
+      if (!iframe || !iframe.contentWindow) return;
+      iframe.contentWindow.postMessage(JSON.stringify({
+        event: 'command',
+        func: func,
+        args: args
+      }), '*');
+    }
+
+    function toggleMute(uid) {
+      const s = streams.find(x => x.uid === uid);
+      if (!s) return;
+      s.muted = !s.muted;
+      saveStreams();
+
+      const btn = document.getElementById(`mute-btn-${uid}`);
+      if (btn) {
+        btn.textContent = s.muted ? '🔇' : '🔊';
+        btn.classList.toggle('muted', s.muted);
+      }
+
+      if (s.platform === 'youtube') {
+        if (s.muted) {
+          sendYtCommand(uid, 'mute');
+        } else {
+          sendYtCommand(uid, 'unMute');
+          sendYtCommand(uid, 'setVolume', [s.volume]);
+        }
+      } else {
+        alert('※Twitchの仕様上、外部ボタンからの音量操作は制限されているため、映像内のスピーカーアイコンから操作してください。');
+      }
+    }
+
+    function changeVolume(uid, val) {
+      const s = streams.find(x => x.uid === uid);
+      if (!s) return;
+      const vol = parseInt(val, 10);
+      s.volume = vol;
+      s.muted = (vol === 0);
+      saveStreams();
+
+      const btn = document.getElementById(`mute-btn-${uid}`);
+      if (btn) {
+        btn.textContent = s.muted ? '🔇' : '🔊';
+        btn.classList.toggle('muted', s.muted);
+      }
+
+      if (s.platform === 'youtube') {
+        if (vol === 0) {
+          sendYtCommand(uid, 'mute');
+        } else {
+          sendYtCommand(uid, 'unMute');
+          sendYtCommand(uid, 'setVolume', [vol]);
+        }
+      }
+    }
+
+    function muteAllStreams() {
+      streams.forEach(s => {
+        s.muted = true;
+        const btn = document.getElementById(`mute-btn-${s.uid}`);
+        if (btn) {
+          btn.textContent = '🔇';
+          btn.classList.add('muted');
+        }
+        if (s.platform === 'youtube') {
+          sendYtCommand(s.uid, 'mute');
+        }
+      });
+      saveStreams();
+    }
+
+    function toggleFocusCard(uid) {
+      const card = document.getElementById(`card-${uid}`);
+      if (!card) return;
+      if (focusedUid === uid) {
+        focusedUid = null;
+        card.classList.remove('focused-card');
+      } else {
+        document.querySelectorAll('.stream-card').forEach(c => c.classList.remove('focused-card'));
+        focusedUid = uid;
+        card.classList.add('focused-card');
+      }
+    }
+
+    function focusChat(uid) {
+      setChatMode('single');
+      const selector = document.getElementById('chat-selector');
+      selector.value = uid;
+      renderSingleChat();
+      const sidebar = document.getElementById('chat-sidebar');
+      sidebar.classList.remove('hidden');
+    }
+
+    function setColumns(cols) {
+      gridCols = cols;
+      try { localStorage.setItem(COL_KEY, cols.toString()); } catch (e) {}
+      if (activeTab === 'all') {
+        document.getElementById('video-grid').className = `cols-${gridCols}`;
+      }
+      applyColumnsUI();
+    }
+
+    function applyColumnsUI() {
+      [1, 2, 3, 4].forEach(c => {
+        const btn = document.getElementById(`col-btn-${c}`);
+        if (btn) btn.classList.toggle('active', c === gridCols);
+      });
+    }
+
+    function renderAll(selectUid = null) {
+      renderBrowserTabs();
+      renderVideoGrid();
+      updateChatSelector(selectUid);
+      renderMultiChat();
+      applyTabViewState();
+    }
+
+    function renderVideoGrid() {
+      const grid = document.getElementById('video-grid');
+      grid.innerHTML = '';
+
+      if (streams.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <p>上の入力欄に <strong>YouTube</strong> または <strong>Twitch</strong> のURLを貼り付けて「追加」を押してください。</p>
+            <p style="font-size:12px;">※追加すると一番上のバーに<strong>その人専用のタブ</strong>が作成され、一番左の<strong>「👥 全員」</strong>タブで全員分の画面をまとめて見られます。</p>
+          </div>
+        `;
+        return;
+      }
+
+      streams.forEach(stream => {
+        const card = document.createElement('div');
+        card.className = 'stream-card' + (focusedUid === stream.uid ? ' focused-card' : '');
+        card.id = `card-${stream.uid}`;
+
+        const tagClass = stream.platform === 'youtube' ? 'tag-yt' : 'tag-tw';
+        const tagText = stream.platform === 'youtube' ? 'YT' : 'TW';
+        const muteIcon = stream.muted ? '🔇' : '🔊';
+        const muteClass = stream.muted ? 'muted' : '';
+
+        card.innerHTML = `
+          <div class="card-header">
+            <div class="card-left">
+              <span class="live-dot"></span>
+              <span class="platform-tag ${tagClass}">${tagText}</span>
+              <span class="streamer-name" onclick="renameStream('${stream.uid}')" title="クリックで名前を変更">${escapeHtml(stream.name)}</span>
+            </div>
+
+            <div class="card-audio">
+              <button id="mute-btn-${stream.uid}" class="icon-btn ${muteClass}" onclick="toggleMute('${stream.uid}')" title="ミュート切替">${muteIcon}</button>
+              <input type="range" class="vol-slider" min="0" max="100" value="${stream.volume}" oninput="changeVolume('${stream.uid}', this.value)" title="音量調整 (YouTube)">
+            </div>
+
+            <div class="card-actions">
+              <button class="icon-btn" onclick="switchBrowserTab('${stream.uid}')" title="この人だけのタブを開く">🗂️</button>
+              <button class="icon-btn" onclick="focusChat('${stream.uid}')" title="この配信のチャットを開く">💬</button>
+              <button class="icon-btn" onclick="toggleFocusCard('${stream.uid}')" title="全画面拡大 / 元に戻す">⛶</button>
+              <button class="icon-btn close-card" onclick="removeStream('${stream.uid}')" title="閉じる">✕</button>
+            </div>
+          </div>
+          <div class="video-wrapper">
+            <iframe id="iframe-${stream.uid}" src="${getVideoEmbedUrl(stream)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function updateChatSelector(selectUid = null) {
+      const selector = document.getElementById('chat-selector');
+      const prevVal = selectUid || selector.value;
+      selector.innerHTML = '';
+
+      if (streams.length === 0) {
+        selector.innerHTML = '<option value="">-- 配信を追加するとチャットを選べます --</option>';
+        renderSingleChat();
+        return;
+      }
+
+      streams.forEach(stream => {
+        const opt = document.createElement('option');
+        opt.value = stream.uid;
+        opt.textContent = `[${stream.platform === 'youtube' ? 'YT' : 'TW'}] ${stream.name}`;
+        selector.appendChild(opt);
+      });
+
+      if (streams.some(s => s.uid === prevVal)) {
+        selector.value = prevVal;
+      } else {
+        selector.value = streams[0].uid;
+      }
+      renderSingleChat();
+    }
+
+    function renderSingleChat() {
+      const selector = document.getElementById('chat-selector');
+      const frame = document.getElementById('single-chat-frame');
+      const target = streams.find(s => s.uid === selector.value);
+
+      if (!target) {
+        frame.src = 'about:blank';
+        return;
+      }
+      frame.src = getChatEmbedUrl(target);
+    }
+
+    function renderMultiChat() {
+      const container = document.getElementById('multi-chat-container');
+      container.innerHTML = '';
+
+      streams.forEach(stream => {
+        const box = document.createElement('div');
+        box.className = 'multi-chat-box';
+        const tagClass = stream.platform === 'youtube' ? 'tag-yt' : 'tag-tw';
+        const tagText = stream.platform === 'youtube' ? 'YT' : 'TW';
+
+        box.innerHTML = `
+          <div class="multi-chat-header">
+            <span class="platform-tag ${tagClass}">${tagText}</span>
+            <span>${escapeHtml(stream.name)}</span>
+          </div>
+          <iframe src="${getChatEmbedUrl(stream)}" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        `;
+        container.appendChild(box);
+      });
+    }
+
+    function setChatMode(mode) {
+      chatMode = mode;
+      try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
+      applyChatModeUI();
+    }
+
+    function applyChatModeUI() {
+      const tabSingle = document.getElementById('tab-single');
+      const tabMulti = document.getElementById('tab-multi');
+      const singleWrap = document.getElementById('single-selector-wrap');
+      const singleContainer = document.getElementById('single-chat-container');
+      const multiContainer = document.getElementById('multi-chat-container');
+      const sidebar = document.getElementById('chat-sidebar');
+
+      if (chatMode === 'single') {
+        tabSingle.classList.add('active');
+        tabMulti.classList.remove('active');
+        singleWrap.style.display = 'block';
+        singleContainer.style.display = 'flex';
+        multiContainer.style.display = 'none';
+        sidebar.classList.remove('multi-wide');
+      } else {
+        tabSingle.classList.remove('active');
+        tabMulti.classList.add('active');
+        singleWrap.style.display = 'none';
+        singleContainer.style.display = 'none';
+        multiContainer.style.display = 'grid';
+        sidebar.classList.add('multi-wide');
+      }
+    }
+
+    function toggleChatSidebar() {
+      const sidebar = document.getElementById('chat-sidebar');
+      sidebar.classList.toggle('hidden');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, function(m) {
+        return ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[m];
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
